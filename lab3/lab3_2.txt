@@ -1,0 +1,77 @@
+-- Лабораторная работа №3. Часть 2.
+
+-- a. Для каждого факультета вывести список кафедр с ФИО руководителя и секретаря
+SELECT f.name AS "Факультет",
+	   d.name AS "Кафедра",
+	   e.last_name AS "Ф",
+	   e.first_name AS "И",
+	   e.middle_name AS "О",
+	   j.name AS "Должность"
+FROM employee_department ed
+JOIN employee e ON e.id = ed.employee_id
+JOIN department d ON d.id = ed.department_id
+JOIN faculty f ON d.faculty_id = f.id
+JOIN job_title j ON j.id = ed.job_title_id
+WHERE j.name IN ('Руководитель кафедры', 'Секретарь кафедры');
+
+-- b. Выдать список адресов, по которым находятся подразделения
+SELECT f.address
+FROM faculty f
+UNION
+SELECT d.address
+FROM department d;
+
+-- c. Для каждой комнаты выдать название кафедры, телефон, кол-во сотрудников, работающих в этой комнате
+SELECT
+	r.number AS "Номер комнаты",
+	coalesce(d.name, 'Отсутствует') AS "Кафедра",
+	r.phone AS "Телефон",
+	count(e.id) AS "Кол-во сотрудников"
+FROM room r
+LEFT JOIN department d ON r.department_id = d.id
+LEFT JOIN employee e ON r.number = e.room_id
+GROUP BY r.number, d.name, r.phone;
+
+-- d. Вывести список сотрудников, упорядоченный по: факультету, кафедре, ФИО (на выходе: название факультета, название кафедры, ФИО, должность)
+SELECT -- сотрудники факультета
+	f.name AS "Факультет", '-' AS "Кафедра",
+	concat_ws(' ', e.last_name, e.first_name, e.middle_name) AS "ФИО",
+	jt_f.name AS "Должность"
+FROM employee_faculty ef
+JOIN faculty f ON f.id = ef.faculty_id
+JOIN employee e ON e.id = ef.employee_id
+JOIN job_title jt_f ON jt_f.id = ef.job_title_id
+UNION ALL
+SELECT -- сотрудники кафедры
+	f.name AS "Факультет", d.name AS "Кафедра",
+	concat_ws(' ', e.last_name, e.first_name, e.middle_name) AS "ФИО",
+	jt_d.name AS "Должность"
+FROM employee_department ed
+JOIN department d ON d.id = ed.department_id
+JOIN faculty f ON f.id = d.faculty_id
+JOIN employee e ON e.id = ed.employee_id
+JOIN job_title jt_d ON jt_d.id = ed.job_title_id;
+
+-- e. Вывести список телефонов для всех подразделений (факультет, кафедра, ФИО руководителя, номер телефона)
+SELECT -- руководители и телефоны факультетов
+	f.name AS "Факультет",
+	'-' AS "Кафедра",
+	concat_ws(' ', e.last_name, e.first_name, e.middle_name) AS "ФИО руководителя",
+	f.phone AS "Телефон подразделения"
+FROM faculty f
+LEFT JOIN employee_faculty ef ON f.id = ef.faculty_id
+LEFT JOIN job_title jt_f ON jt_f.id = ef.job_title_id
+	 AND jt_f.name = 'Руководитель факультета'
+LEFT JOIN employee e ON e.id = ef.employee_id
+UNION ALL
+SELECT -- руководители и телефоны кафедр
+	f.name AS "Факультет",
+	d.name AS "Кафедра",
+	concat_ws(' ', e.last_name, e.first_name, e.middle_name) AS "ФИО руководителя",
+	d.phone AS "Телефон подразделения"
+FROM department d
+LEFT JOIN faculty f ON d.faculty_id = f.id
+LEFT JOIN employee_department ed ON d.id = ed.department_id
+LEFT JOIN job_title jt_d ON jt_d.id = ed.job_title_id
+	 AND jt_d.name = 'Руководитель кафедры'
+LEFT JOIN employee e ON e.id = ed.employee_id;
